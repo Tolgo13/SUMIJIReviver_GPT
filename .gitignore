@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# 仮想環境
+.venv/
+venv/
+env/
+
+# PyInstaller
+*.spec
+dist/
+build/
+
+# モデル重みファイル（大容量）
+weights/*.pth
+weights/*.onnx
+weights/*.pt
+weights/**/*.pth
+weights/**/*.onnx
+
+# データセット（大容量）
+data/
+
+# pytest / テスト
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code 設定
+.claude/
+
+# ログ・出力
+logs/
+output/
+*.log

@@ -1,0 +1,48 @@
+# 墨字復元アプリ — デフォルト設定ファイル
+# このファイルは全パラメータのデフォルト値を定義する。
+# ユーザーが変更した設定はユーザー設定ファイルで上書きされる。
+
+input:
+  default_dpi: 400
+  patch_size: 512
+  overlap: 64
+  color_mode: "rgb"  # "rgb" or "gray"
+
+segmentation:
+  model: "unet"           # "unet" or "attention_unet"
+  threshold: 0.5
+  base_filters: 64
+  use_attention: true
+
+restoration_a:
+  model: "swinir"         # "swinir" or "uformer"
+  use_gpu: true
+  embed_dim: 180
+  window_size: 8
+  blend_alpha: 0.7
+
+restoration_b:
+  model: "diffusion"      # "diffusion" or "pix2pix" or "cyclegan"
+  num_candidates: 3
+  use_gpu: true
+  inference_steps: 50
+  damage_threshold: 0.5   # これ以上のdamage_mapを補完対象とする
+
+postprocess:
+  preserve_stroke: true
+  blend_alpha: 0.7
+
+output:
+  save_original: true
+  save_diff: true
+  save_uncertainty: true
+  save_log: true
+  metadata_format: "json"
+  output_dir: "output"
+
+pipeline:
+  version: "0.1.0"
+
+logging:
+  level: "INFO"           # "DEBUG", "INFO", "WARNING", "ERROR"
+  log_dir: "logs"
