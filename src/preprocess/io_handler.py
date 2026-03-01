@@ -84,6 +84,9 @@ def save_image(
     TIFF・PNG・JPEG・BMP 形式で保存する。
     TIFF はデフォルトで非圧縮保存し、来歴管理用のハッシュ計算に対応する。
 
+    日本語パスに対応するため、cv2.imencode + ファイル書き込み、
+    または Pillow を使用する。
+
     Args:
         image: 保存する画像配列。RGB 形式（OpenCV の BGR ではない）。
                shape=(H, W, 3) または shape=(H, W)。
@@ -102,27 +105,38 @@ def save_image(
     if suffix not in SUPPORTED_FORMATS:
         raise ValueError(f"サポートされていないファイル形式です: {suffix}")
 
-    # RGB → BGR に変換（OpenCV は BGR 形式）
-    if image.ndim == 3 and image.shape[2] == 3:
-        img_to_save = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
-    else:
-        img_to_save = image
-
-    if suffix in {".tif", ".tiff"}:
-        if use_tiff_lzw:
-            params = [cv2.IMWRITE_TIFF_COMPRESSION, 5]  # LZW
+    try:
+        if suffix in {".tif", ".tiff"}:
+            # TIFF は Pillow で保存（日本語パス対応）
+            from PIL import Image
+            if image.ndim == 3 and image.shape[2] == 3:
+                pil_img = Image.fromarray(image)  # RGB のまま
+            else:
+                pil_img = Image.fromarray(image)
+            compression = "tiff_lzw" if use_tiff_lzw else "raw"
+            pil_img.save(str(filepath), compression=compression)
         else:
-            params = [cv2.IMWRITE_TIFF_COMPRESSION, 1]  # 非圧縮
-        success = cv2.imwrite(str(filepath), img_to_save, params)
-    elif suffix == ".png":
-        success = cv2.imwrite(str(filepath), img_to_save, [cv2.IMWRITE_PNG_COMPRESSION, 0])
-    elif suffix in {".jpg", ".jpeg"}:
-        success = cv2.imwrite(str(filepath), img_to_save, [cv2.IMWRITE_JPEG_QUALITY, 95])
-    else:
-        success = cv2.imwrite(str(filepath), img_to_save)
+            # PNG/JPEG/BMP は cv2.imencode + バイナリ書き込み（日本語パス対応）
+            if image.ndim == 3 and image.shape[2] == 3:
+                img_to_save = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+            else:
+                img_to_save = image
 
-    if not success:
-        raise IOError(f"画像の保存に失敗しました: {filepath}")
+            if suffix == ".png":
+                params = [cv2.IMWRITE_PNG_COMPRESSION, 0]
+            elif suffix in {".jpg", ".jpeg"}:
+                params = [cv2.IMWRITE_JPEG_QUALITY, 95]
+            else:
+                params = []
+            success, buf = cv2.imencode(suffix, img_to_save, params)
+            if not success:
+                raise IOError(f"画像のエンコードに失敗しました: {filepath}")
+            with open(filepath, "wb") as f:
+                f.write(buf.tobytes())
+    except IOError:
+        raise
+    except Exception as e:
+        raise IOError(f"画像の保存に失敗しました: {filepath}") from e
 
     logger.debug("画像保存: %s, shape=%s", filepath.name, image.shape)
 

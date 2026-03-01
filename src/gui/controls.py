@@ -86,7 +86,7 @@ class ControlPanel(QWidget):
         self._chk_run_b.toggled.connect(self.run_b_toggled)
         exec_layout.addWidget(self._chk_run_b)
 
-        self._btn_run = QPushButton("▶ 処理開始")
+        self._btn_run = QPushButton("処理開始")
         self._btn_run.clicked.connect(self.run_requested)
         exec_layout.addWidget(self._btn_run)
 
@@ -106,7 +106,7 @@ class ControlPanel(QWidget):
         self._btn_prev.clicked.connect(self._prev_candidate)
         btn_row.addWidget(self._btn_prev)
 
-        self._btn_next = QPushButton("次の候補 ▶")
+        self._btn_next = QPushButton("次の候補")
         self._btn_next.setEnabled(False)
         self._btn_next.clicked.connect(self._next_candidate)
         btn_row.addWidget(self._btn_next)
@@ -192,7 +192,7 @@ class ControlPanel(QWidget):
             running: True なら処理中（ボタンを無効化）。
         """
         self._btn_run.setEnabled(not running)
-        self._btn_run.setText("処理中..." if running else "▶ 処理開始")
+        self._btn_run.setText("処理中..." if running else "処理開始")
 
     @property
     def run_a_enabled(self) -> bool:

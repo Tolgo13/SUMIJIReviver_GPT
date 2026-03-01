@@ -45,13 +45,20 @@ class MetadataPanel(QWidget):
 
     def _setup_ui(self) -> None:
         """UIを構築する。"""
+        self.setStyleSheet("""
+            QLineEdit, QComboBox, QSpinBox {
+                min-height: 28px;
+            }
+        """)
+        
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(4)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(16)
 
         # 資料情報グループ
         info_group = QGroupBox("資料情報")
         form = QFormLayout(info_group)
+        form.setVerticalSpacing(16)
 
         # 所蔵機関
         self._edit_archive = QLineEdit()
@@ -66,7 +73,7 @@ class MetadataPanel(QWidget):
         # 解像度
         self._spin_dpi = QSpinBox()
         self._spin_dpi.setRange(72, 1200)
-        self._spin_dpi.setValue(400)
+        self._spin_dpi.setValue(300)
         self._spin_dpi.setSuffix(" dpi")
         form.addRow("解像度:", self._spin_dpi)
 

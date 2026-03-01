@@ -20,6 +20,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMessageBox,
+    QScrollArea,
     QSizePolicy,
     QStatusBar,
     QToolBar,
@@ -160,6 +161,14 @@ class MainWindow(QMainWindow):
         self._worker: DummyInferenceWorker | None = None
         self._last_result: dict[str, Any] = {}
 
+        # 学習済みモデルのウェイトパス（None = 未ロード）
+        _root = Path(__file__).resolve().parents[2]
+        self._model_paths: dict[str, Path | None] = {
+            "segmentation": self._find_weight(_root / "weights" / "segmentation" / "best_multitask_seg.pth"),
+            "restore_a":    self._find_weight(_root / "weights" / "restore_a" / "best_restore_a.pth"),
+            "restore_b":    self._find_weight(_root / "weights" / "restore_b" / "best_restore_b.pth"),
+        }
+
         try:
             self._config = get_default_config()
         except FileNotFoundError:
@@ -168,11 +177,12 @@ class MainWindow(QMainWindow):
 
         self._setup_ui()
         self._connect_signals()
+        self._update_model_status_bar()
 
     def _setup_ui(self) -> None:
         """UIを構築する。"""
         self.setWindowTitle("墨字復元アプリ — SumijiReviver v0.1.0")
-        self.resize(1400, 900)
+        self.resize(1300, 950)
         self.setStyleSheet(APP_STYLE)
 
         # 中央ウィジェット: 画像ビューアー
@@ -191,9 +201,11 @@ class MainWindow(QMainWindow):
 
         # メタデータパネル（下ドック）
         self._metadata_panel = MetadataPanel()
+        scroll_meta = QScrollArea()
+        scroll_meta.setWidgetResizable(True)
+        scroll_meta.setWidget(self._metadata_panel)
         dock_meta = QDockWidget("資料情報", self)
-        dock_meta.setWidget(self._metadata_panel)
-        dock_meta.setMaximumHeight(200)
+        dock_meta.setWidget(scroll_meta)
         self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, dock_meta)
 
         # ログビューア（右下ドック）
@@ -247,6 +259,13 @@ class MainWindow(QMainWindow):
         act_run.triggered.connect(self.run_pipeline)
         proc_menu.addAction(act_run)
 
+        proc_menu.addSeparator()
+
+        act_model = QAction("モデル設定(&M)...", self)
+        act_model.setShortcut("Ctrl+M")
+        act_model.triggered.connect(self.open_model_settings)
+        proc_menu.addAction(act_model)
+
         # 表示メニュー
         view_menu = menubar.addMenu("表示(&V)")
 
@@ -268,21 +287,25 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         self.addToolBar(toolbar)
 
-        act_open = QAction("📂 開く", self)
+        act_open = QAction("開く", self)
         act_open.triggered.connect(self.open_image)
         toolbar.addAction(act_open)
 
-        act_run = QAction("▶ 処理開始", self)
+        act_model = QAction("モデル設定", self)
+        act_model.triggered.connect(self.open_model_settings)
+        toolbar.addAction(act_model)
+
+        act_run = QAction("処理開始", self)
         act_run.triggered.connect(self.run_pipeline)
         toolbar.addAction(act_run)
 
-        act_save = QAction("💾 保存", self)
+        act_save = QAction("保存", self)
         act_save.triggered.connect(self.save_results)
         toolbar.addAction(act_save)
 
         toolbar.addSeparator()
 
-        act_fit = QAction("⊞ 全体表示", self)
+        act_fit = QAction("全体表示", self)
         act_fit.triggered.connect(self._viewer.fit_all)
         toolbar.addAction(act_fit)
 
@@ -492,7 +515,10 @@ class MainWindow(QMainWindow):
                 import cv2
                 unc_colored = cv2.applyColorMap(unc_uint8, cv2.COLORMAP_JET)
                 unc_path = save_path / f"{stem}_uncertainty.png"
-                cv2.imwrite(str(unc_path), unc_colored)
+                success, buf = cv2.imencode(".png", unc_colored)
+                if success:
+                    with open(unc_path, "wb") as f:
+                        f.write(buf.tobytes())
                 output_paths["uncertainty"] = str(unc_path)
 
             # 6. 処理ログ
@@ -553,3 +579,150 @@ class MainWindow(QMainWindow):
             "⚠ 復元Bの出力は推定であり、学術利用には\n"
             "  復元Aを使用してください。",
         )
+
+    # ------------------------------------------------------------------
+    # モデル管理
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _find_weight(path: Path) -> "Path | None":
+        """指定パスが存在すれば返し、存在しなければ None を返す。"""
+        return path if path.exists() else None
+
+    def open_model_settings(self) -> None:
+        """モデル設定ダイアログを開き、ウェイトパスを更新する。"""
+        dlg = ModelSettingsDialog(self._model_paths, self)
+        if dlg.exec():
+            self._model_paths = dlg.get_paths()
+            self._update_model_status_bar()
+            self._log_viewer.log_stage("モデル設定を更新しました")
+            loaded = [k for k, v in self._model_paths.items() if v is not None]
+            logger.info("モデル設定を更新: %s", loaded)
+
+    def _update_model_status_bar(self) -> None:
+        """ステータスバー右端にモデルのロード状態を表示する。"""
+        labels = {
+            "segmentation": "Seg",
+            "restore_a": "A",
+            "restore_b": "B",
+        }
+        parts = []
+        for key, short in labels.items():
+            ok = self._model_paths.get(key) is not None
+            color = "#4a904a" if ok else "#909090"
+            mark = "✔" if ok else "—"
+            parts.append(f'<span style="color:{color};">{short}:{mark}</span>')
+        html = "  モデル: " + " ".join(parts)
+
+        if not hasattr(self, "_lbl_model_status"):
+            from PyQt6.QtWidgets import QLabel
+            self._lbl_model_status = QLabel()
+            self._statusbar.addPermanentWidget(self._lbl_model_status)
+        self._lbl_model_status.setText(html)
+
+
+# ---------------------------------------------------------------------------
+# モデル設定ダイアログ
+# ---------------------------------------------------------------------------
+
+from PyQt6.QtWidgets import (
+    QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout as _QHBox,
+    QLineEdit, QPushButton, QVBoxLayout, QGroupBox,
+)
+
+
+class ModelSettingsDialog(QDialog):
+    """3 種類のモデルウェイトパスを設定するダイアログ。
+
+    各モデルに対して:
+    - テキストフィールドで現在のパスを表示
+    - 「…」ボタンでファイル選択ダイアログを開く
+    - 「クリア」ボタンで未ロード状態に戻す
+    """
+
+    _MODEL_LABELS = [
+        ("segmentation", "領域抽出 (Segmentation)\nbest_multitask_seg.pth"),
+        ("restore_a",    "墨字復元 A (SwinIR)\nbest_restore_a.pth"),
+        ("restore_b",    "欠損補完 B (Diffusion)\nbest_restore_b.pth"),
+    ]
+
+    def __init__(
+        self,
+        current_paths: dict[str, "Path | None"],
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("モデル設定")
+        self.setMinimumWidth(560)
+        self._edits: dict[str, QLineEdit] = {}
+        # ダイアログはシステム背景（明るい色）のためラベル等を黒に明示指定
+        self.setStyleSheet("""
+            QLabel      { color: #1a1a1a; }
+            QGroupBox   { color: #1a1a1a; border: 1px solid #aaaaaa;
+                          border-radius: 4px; margin-top: 8px; padding-top: 8px; }
+            QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; }
+            QLineEdit   { color: #1a1a1a; background-color: #f5f5f5;
+                          border: 1px solid #aaaaaa; border-radius: 3px; padding: 2px 4px; }
+            QPushButton { color: #1a1a1a; }
+        """)
+        self._build_ui(current_paths)
+
+
+    def _build_ui(self, current_paths: dict[str, "Path | None"]) -> None:
+        root = QVBoxLayout(self)
+
+        group = QGroupBox("学習済みモデルの重みファイル (.pth)")
+        form = QFormLayout(group)
+        form.setSpacing(8)
+
+        for key, label in self._MODEL_LABELS:
+            edit = QLineEdit()
+            edit.setPlaceholderText("（未ロード）")
+            edit.setReadOnly(True)
+            p = current_paths.get(key)
+            if p is not None:
+                edit.setText(str(p))
+
+            browse_btn = QPushButton("…")
+            browse_btn.setFixedWidth(32)
+            browse_btn.clicked.connect(lambda _checked, k=key, e=edit: self._browse(k, e))
+
+            clear_btn = QPushButton("クリア")
+            clear_btn.setFixedWidth(52)
+            clear_btn.clicked.connect(lambda _checked, e=edit: e.clear())
+
+            row = _QHBox()
+            row.addWidget(edit)
+            row.addWidget(browse_btn)
+            row.addWidget(clear_btn)
+
+            self._edits[key] = edit
+            form.addRow(label, row)
+
+        root.addWidget(group)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        root.addWidget(buttons)
+
+    def _browse(self, key: str, edit: QLineEdit) -> None:
+        """ファイル選択ダイアログを開き、選択パスをテキストフィールドにセットする。"""
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            f"重みファイルを選択 — {key}",
+            "",
+            "PyTorch Weights (*.pth *.pt);;すべてのファイル (*)",
+        )
+        if path:
+            edit.setText(path)
+
+    def get_paths(self) -> dict[str, "Path | None"]:
+        """ダイアログで設定されたパス辞書を返す。"""
+        result: dict[str, Path | None] = {}
+        for key, edit in self._edits.items():
+            text = edit.text().strip()
+            result[key] = Path(text) if text else None
+        return result

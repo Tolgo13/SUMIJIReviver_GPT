@@ -49,7 +49,7 @@ class LogViewerPanel(QWidget):
 
         self._text = QTextEdit()
         self._text.setReadOnly(True)
-        self._text.setMaximumBlockCount(500)  # 古いログは自動削除
+        self._text.document().setMaximumBlockCount(500)  # 古いログは自動削除
         layout.addWidget(self._text)
 
         # クリアボタン

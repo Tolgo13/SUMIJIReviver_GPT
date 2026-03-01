@@ -17,7 +17,12 @@ QMainWindow {
 
 QMenuBar {
     background-color: #3c3c3c;
-    color: #e0e0e0;
+    color: #ffffff;
+}
+
+QMenuBar::item {
+    background-color: transparent;
+    color: #ffffff;
 }
 
 QMenuBar::item:selected {
@@ -26,8 +31,13 @@ QMenuBar::item:selected {
 
 QMenu {
     background-color: #3c3c3c;
-    color: #e0e0e0;
+    color: #ffffff;
     border: 1px solid #5c5c5c;
+}
+
+QMenu::item {
+    color: #ffffff;
+    padding: 2px 20px 2px 20px;
 }
 
 QMenu::item:selected {
@@ -38,6 +48,15 @@ QToolBar {
     background-color: #3c3c3c;
     border: none;
     spacing: 4px;
+}
+
+QToolButton {
+    color: #ffffff;
+    background-color: transparent;
+}
+
+QToolButton:hover {
+    background-color: #5c5c5c;
 }
 
 QStatusBar {
@@ -52,6 +71,15 @@ QDockWidget {
 QDockWidget::title {
     background-color: #4c4c4c;
     padding: 4px;
+}
+
+QScrollArea {
+    background-color: transparent;
+    border: none;
+}
+
+QScrollArea > QWidget > QWidget {
+    background-color: transparent;
 }
 
 QPushButton {
@@ -134,6 +162,22 @@ QProgressBar::chunk {
     background-color: #4a90d9;
     border-radius: 3px;
 }
+
+QMessageBox {
+    background-color: #f0f0f0;
+    color: #000000;
+}
+
+QMessageBox QLabel {
+    color: #000000;
+}
+
+QMessageBox QPushButton {
+    background-color: #e0e0e0;
+    color: #000000;
+    border: 1px solid #aaaaaa;
+    padding: 4px 16px;
+}
 """
 
 # 復元B 警告バナーのスタイル（常時表示・消去不可）
@@ -188,7 +232,7 @@ QLabel {
 # 処理中ステータスの色
 STATUS_PROCESSING_COLOR = "#4a90d9"
 STATUS_DONE_COLOR = "#4a904a"
-STATUS_ERROR_COLOR = "#d94a4a"
+STATUS_ERROR_COLOR = "#000000"
 STATUS_IDLE_COLOR = "#909090"
 
 # 不確実性マップの色（jet カラーマップ相当）
